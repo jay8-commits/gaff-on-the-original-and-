@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">AuraSound</string>
+    <string name="tagline">AI Hi-Fi Audio &amp; Cross-Device Music Studio</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="sign_out">Sign Out</string>
+    <string name="nav_discover">Discover</string>
+    <string name="nav_studio">Sound DSP</string>
+    <string name="nav_mood_dj">AI Mood DJ</string>
+    <string name="nav_library">Library</string>
+    <string name="offline_mode">Offline Mode</string>
+    <string name="online_mode">Online + Offline</string>
+    <string name="volume_booster_title">Super Volume Booster</string>
+    <string name="equalizer_title">5-Band Studio Equalizer</string>
+    <string name="crossfade_title">DJ Crossfade Engine</string>
+    <string name="ai_enhance_cta">AI Enhance Sound</string>
+    <string name="ai_mood_cta">Generate Dynamic Playlist</string>
+    <string name="import_local_audio">Import Device Audio</string>
+    <string name="sync_active">Cloud Sync Active</string>
+</resources>

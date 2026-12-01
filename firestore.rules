@@ -1,0 +1,251 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Deny all access by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidBandList(bands) {
+      return bands is list &&
+             bands.size() >= 1 &&
+             bands.size() <= 10 &&
+             bands[0] is int;
+    }
+
+    function isValidTrackIdList(ids) {
+      return ids is list &&
+             ids.size() <= 100 &&
+             (ids.size() == 0 || (ids[0] is string && ids[0].size() <= 128));
+    }
+
+    // --- Validation Helpers ---
+    function isValidUserAudioProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 80)) &&
+             data.eqPresetName is string && data.eqPresetName.size() >= 1 && data.eqPresetName.size() <= 60 &&
+             isValidBandList(data.bandGainsMb) &&
+             data.loudnessBoostMb is int && data.loudnessBoostMb >= 0 && data.loudnessBoostMb <= 1500 &&
+             data.bassBoostStrength is int && data.bassBoostStrength >= 0 && data.bassBoostStrength <= 1000 &&
+             data.spatializerStrength is int && data.spatializerStrength >= 0 && data.spatializerStrength <= 1000 &&
+             data.crossfadeSeconds is int && data.crossfadeSeconds >= 0 && data.crossfadeSeconds <= 12 &&
+             (!('aiEnhanceReason' in data) || (data.aiEnhanceReason is string && data.aiEnhanceReason.size() <= 500)) &&
+             (!('activeMood' in data) || (data.activeMood is string && data.activeMood.size() <= 60)) &&
+             (!('lastTrackId' in data) || (data.lastTrackId is string && data.lastTrackId.size() <= 128)) &&
+             (!('lastTrackTitle' in data) || (data.lastTrackTitle is string && data.lastTrackTitle.size() <= 150)) &&
+             (!('lastTrackArtist' in data) || (data.lastTrackArtist is string && data.lastTrackArtist.size() <= 150)) &&
+             data.lastPositionMs is int && data.lastPositionMs >= 0 &&
+             data.offlineOnlyMode is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSyncedTrack(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 150 &&
+             data.artist is string && data.artist.size() >= 1 && data.artist.size() <= 150 &&
+             data.album is string && data.album.size() <= 150 &&
+             data.streamUrl is string && data.streamUrl.size() <= 1000 &&
+             data.artworkUrl is string && data.artworkUrl.size() <= 1000 &&
+             data.durationMs is int && data.durationMs >= 0 &&
+             data.genre is string && data.genre.size() <= 60 &&
+             data.moodTag is string && data.moodTag.size() <= 60 &&
+             data.favorite is bool &&
+             data.sourceType in ['ONLINE', 'LOCAL'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDynamicPlaylist(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.description is string && data.description.size() <= 300 &&
+             data.mood is string && data.mood.size() <= 60 &&
+             data.aiGenerated is bool &&
+             data.coverKey is string && data.coverKey.size() <= 60 &&
+             isValidTrackIdList(data.trackIds) &&
+             data.recommendedEqPreset is string && data.recommendedEqPreset.size() <= 60 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidEqPreset(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.description is string && data.description.size() <= 300 &&
+             isValidBandList(data.bandGainsMb) &&
+             data.loudnessBoostMb is int && data.loudnessBoostMb >= 0 && data.loudnessBoostMb <= 1500 &&
+             data.bassBoostStrength is int && data.bassBoostStrength >= 0 && data.bassBoostStrength <= 1000 &&
+             data.spatializerStrength is int && data.spatializerStrength >= 0 && data.spatializerStrength <= 1000 &&
+             data.aiTuned is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'eqPresetName', 'bandGainsMb', 'loudnessBoostMb',
+                         'bassBoostStrength', 'spatializerStrength', 'crossfadeSeconds',
+                         'lastPositionMs', 'offlineOnlyMode', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'eqPresetName', 'bandGainsMb',
+                         'loudnessBoostMb', 'bassBoostStrength', 'spatializerStrength',
+                         'crossfadeSeconds', 'aiEnhanceReason', 'activeMood',
+                         'lastTrackId', 'lastTrackTitle', 'lastTrackArtist',
+                         'lastPositionMs', 'offlineOnlyMode', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserAudioProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUserAudioProfile(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'eqPresetName', 'bandGainsMb', 'loudnessBoostMb',
+                         'bassBoostStrength', 'spatializerStrength', 'crossfadeSeconds',
+                         'aiEnhanceReason', 'activeMood', 'lastTrackId',
+                         'lastTrackTitle', 'lastTrackArtist', 'lastPositionMs',
+                         'offlineOnlyMode', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Synced Tracks Subcollection
+      match /tracks/{trackId} {
+        allow get: if isOwner(userId) && isValidId(trackId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(trackId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'artist', 'album', 'streamUrl',
+                           'artworkUrl', 'durationMs', 'genre', 'moodTag',
+                           'favorite', 'sourceType', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'artist', 'album', 'streamUrl',
+                           'artworkUrl', 'durationMs', 'genre', 'moodTag',
+                           'favorite', 'sourceType', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidSyncedTrack(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(trackId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidSyncedTrack(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'artist', 'album', 'streamUrl', 'artworkUrl',
+                           'durationMs', 'genre', 'moodTag', 'favorite',
+                           'sourceType', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(trackId);
+      }
+
+      // Dynamic Playlists Subcollection
+      match /playlists/{playlistId} {
+        allow get: if isOwner(userId) && isValidId(playlistId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(playlistId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'name', 'description', 'mood', 'aiGenerated',
+                           'coverKey', 'trackIds', 'recommendedEqPreset',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'name', 'description', 'mood', 'aiGenerated',
+                           'coverKey', 'trackIds', 'recommendedEqPreset',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidDynamicPlaylist(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(playlistId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidDynamicPlaylist(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'description', 'mood', 'aiGenerated',
+                           'coverKey', 'trackIds', 'recommendedEqPreset', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(playlistId);
+      }
+
+      // EQ & Sound Presets Subcollection
+      match /eq_presets/{presetId} {
+        allow get: if isOwner(userId) && isValidId(presetId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(presetId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'name', 'description', 'bandGainsMb',
+                           'loudnessBoostMb', 'bassBoostStrength',
+                           'spatializerStrength', 'aiTuned', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'name', 'description', 'bandGainsMb',
+                           'loudnessBoostMb', 'bassBoostStrength',
+                           'spatializerStrength', 'aiTuned', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidEqPreset(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(presetId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidEqPreset(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'description', 'bandGainsMb', 'loudnessBoostMb',
+                           'bassBoostStrength', 'spatializerStrength', 'aiTuned',
+                           'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(presetId);
+      }
+    }
+  }
+}

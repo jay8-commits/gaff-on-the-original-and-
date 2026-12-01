@@ -1,0 +1,104 @@
+{
+  "entities": {
+    "UserAudioProfile": {
+      "title": "UserAudioProfile",
+      "description": "Cross-device synced audio DSP, loudness booster, crossfade, and playback resume state for a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "eqPresetName": { "type": "string", "description": "Active EQ preset label." },
+        "bandGainsMb": { "type": "array", "description": "5-band equalizer gain values in millibels (-1500 to 1500)." },
+        "loudnessBoostMb": { "type": "integer", "description": "Loudness enhancer boost above system max volume in millibels (0 to 1500)." },
+        "bassBoostStrength": { "type": "integer", "description": "Bass boost strength (0 to 1000)." },
+        "spatializerStrength": { "type": "integer", "description": "3D spatializer/virtualizer strength (0 to 1000)." },
+        "crossfadeSeconds": { "type": "integer", "description": "Crossfade overlap duration in seconds (0 to 12)." },
+        "aiEnhanceReason": { "type": "string", "description": "AI explanation for the active sound enhancement profile." },
+        "activeMood": { "type": "string", "description": "Currently selected listening mood." },
+        "lastTrackId": { "type": "string", "description": "ID of the last played track for cross-device resume." },
+        "lastTrackTitle": { "type": "string", "description": "Title of the last played track." },
+        "lastTrackArtist": { "type": "string", "description": "Artist of the last played track." },
+        "lastPositionMs": { "type": "integer", "description": "Playback position in milliseconds." },
+        "offlineOnlyMode": { "type": "boolean", "description": "Whether offline-only playback mode is active." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "eqPresetName", "bandGainsMb", "loudnessBoostMb", "bassBoostStrength", "spatializerStrength", "crossfadeSeconds", "lastPositionMs", "offlineOnlyMode", "createdAt", "updatedAt"]
+    },
+    "SyncedTrack": {
+      "title": "SyncedTrack",
+      "description": "User-saved or favorited track metadata synced across devices.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "title": { "type": "string", "description": "Track title." },
+        "artist": { "type": "string", "description": "Artist name." },
+        "album": { "type": "string", "description": "Album name." },
+        "streamUrl": { "type": "string", "description": "Online streaming URL or empty for local-only." },
+        "artworkUrl": { "type": "string", "description": "Artwork URL." },
+        "durationMs": { "type": "integer", "description": "Track duration in milliseconds." },
+        "genre": { "type": "string", "description": "Genre label." },
+        "moodTag": { "type": "string", "description": "Mood category tag." },
+        "favorite": { "type": "boolean", "description": "Whether the track is liked/favorited." },
+        "sourceType": { "type": "string", "enum": ["ONLINE", "LOCAL"], "description": "Origin of track." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "title", "artist", "album", "streamUrl", "artworkUrl", "durationMs", "genre", "moodTag", "favorite", "sourceType", "createdAt", "updatedAt"]
+    },
+    "DynamicPlaylist": {
+      "title": "DynamicPlaylist",
+      "description": "User-created or AI-curated dynamic mood playlist synced across devices.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "name": { "type": "string", "description": "Playlist name." },
+        "description": { "type": "string", "description": "Playlist description or AI vibe note." },
+        "mood": { "type": "string", "description": "Target mood tag." },
+        "aiGenerated": { "type": "boolean", "description": "Whether curated dynamically by AI." },
+        "coverKey": { "type": "string", "description": "Cover artwork key." },
+        "trackIds": { "type": "array", "description": "Ordered list of track IDs (max 100)." },
+        "recommendedEqPreset": { "type": "string", "description": "Recommended EQ preset name for this playlist." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "name", "description", "mood", "aiGenerated", "coverKey", "trackIds", "recommendedEqPreset", "createdAt", "updatedAt"]
+    },
+    "EqPreset": {
+      "title": "EqPreset",
+      "description": "Custom or AI-tuned 5-band EQ and loudness booster profile synced across devices.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "name": { "type": "string", "description": "Preset name." },
+        "description": { "type": "string", "description": "Preset acoustic description." },
+        "bandGainsMb": { "type": "array", "description": "5-band equalizer gains in millibels." },
+        "loudnessBoostMb": { "type": "integer", "description": "Loudness gain boost in millibels (0 to 1500)." },
+        "bassBoostStrength": { "type": "integer", "description": "Bass boost strength (0 to 1000)." },
+        "spatializerStrength": { "type": "integer", "description": "Spatializer strength (0 to 1000)." },
+        "aiTuned": { "type": "boolean", "description": "Whether generated by AI Sound Enhancer." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "name", "description", "bandGainsMb", "loudnessBoostMb", "bassBoostStrength", "spatializerStrength", "aiTuned", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAudioProfile" },
+      "description": "Stores each user's synced DSP settings, volume boost, crossfade, and last playback state."
+    },
+    "/users/{userId}/tracks/{trackId}": {
+      "schema": { "$ref": "#/entities/SyncedTrack" },
+      "description": "Stores each user's liked/saved online and local tracks synced across devices."
+    },
+    "/users/{userId}/playlists/{playlistId}": {
+      "schema": { "$ref": "#/entities/DynamicPlaylist" },
+      "description": "Stores each user's custom and AI dynamic mood playlists."
+    },
+    "/users/{userId}/eq_presets/{presetId}": {
+      "schema": { "$ref": "#/entities/EqPreset" },
+      "description": "Stores each user's custom and AI-tuned EQ & volume boost profiles."
+    }
+  }
+}

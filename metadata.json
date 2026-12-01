@@ -1,0 +1,6 @@
+{
+  "name": "AuraSound",
+  "description": "AI-powered offline and online music player with volume booster, 5-band equalizer, crossfade, dynamic mood playlists, and cross-device cloud sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
