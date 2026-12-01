@@ -1,5 +1,6 @@
 package com.example
 
+import com.example.data.remote.OnlineMusicRepository
 import com.example.model.SyncedUserAudioProfile
 import com.example.model.Track
 import com.example.network.AdBlockerEngine
@@ -9,6 +10,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ExampleUnitTest {
+  @Test
+  fun curatedCatalog_containsFullLengthSongsAndDefaultMoodIsAll() {
+    val catalog = OnlineMusicRepository().getCuratedStudioCatalog()
+    assertTrue("Expected > 10 catalog tracks", catalog.size > 10)
+    assertTrue("All catalog tracks must be full length", catalog.all { it.isFullTrack && it.durationMs > 60_000L })
+    assertEquals("All", SyncedUserAudioProfile().activeMood)
+  }
+
   @Test
   fun profileToCreateMap_clampsLoudnessAndCrossfadeBounds() {
     val profile = SyncedUserAudioProfile(

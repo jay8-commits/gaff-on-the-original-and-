@@ -247,6 +247,7 @@ class AuraSoundViewModel(
   }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), curatedStudioTracks)
 
   private var dspSyncDebounceJob: Job? = null
+  private var searchDebounceJob: Job? = null
   private var initialProfileHydrated = false
 
   init {
@@ -259,7 +260,7 @@ class AuraSoundViewModel(
       )
     }
     observeCloudProfileHydration()
-    loadTrendingOnlineTracks("opm electronic chill pop")
+    loadTrendingOnlineTracks("")
   }
 
   private fun observeCloudProfileHydration() {
@@ -270,9 +271,7 @@ class AuraSoundViewModel(
           if (!initialProfileHydrated) {
             initialProfileHydrated = true
             _offlineOnlyMode.value = profile.offlineOnlyMode
-            if (profile.activeMood.isNotBlank()) {
-              _activeMood.value = profile.activeMood
-            }
+            // Keep default "All" mood on startup so all catalog tracks remain visible.
             val syncedDsp = player.dspState.value.copy(
               eqPresetName = profile.eqPresetName.ifBlank { "Aura Hi-Fi" },
               bandGainsMb = profile.bandGainsMb.map { it.toInt() }.take(5).ifEmpty { listOf(250, 100, 0, 180, 320) },
@@ -328,6 +327,15 @@ class AuraSoundViewModel(
 
   fun updateSearchQuery(query: String) {
     _searchQuery.value = query
+    if (_offlineOnlyMode.value) return
+    searchDebounceJob?.cancel()
+    val trimmed = query.trim()
+    searchDebounceJob = viewModelScope.launch {
+      delay(550L)
+      if (trimmed.length >= 2 || trimmed.isEmpty()) {
+        loadTrendingOnlineTracks(trimmed)
+      }
+    }
   }
 
   fun loadTrendingOnlineTracks(query: String) {

@@ -1,9 +1,9 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -38,6 +38,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,34 +67,45 @@ fun AiMoodDjScreen(
     "Sunrise Acoustic Vibe",
   )
 
-  LazyColumn(
-    modifier = Modifier.fillMaxSize(),
-    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 140.dp),
-    verticalArrangement = Arrangement.spacedBy(16.dp),
+  Box(
+    modifier = Modifier
+      .fillMaxSize()
+      .background(
+        Brush.verticalGradient(
+          colors = listOf(
+            Color(0xFF141824),
+            MaterialTheme.colorScheme.background,
+            MaterialTheme.colorScheme.background,
+          )
+        )
+      )
   ) {
-    item {
-      Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-          text = "AI Mood DJ",
-          style = MaterialTheme.typography.headlineMedium,
-          color = MaterialTheme.colorScheme.onBackground,
-        )
-        Text(
-          text = "Sabihin ang mood o activity mo — gagawa ng dynamic playlist at EQ profile.",
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    LazyColumn(
+      modifier = Modifier.fillMaxSize(),
+      contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 148.dp),
+      verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+      item {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+          Text(
+            text = "AI Mood DJ",
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+          )
+          Text(
+            text = "Sabihin ang mood o activity mo — gagawa ng dynamic playlist at EQ profile.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
       }
-    }
 
-    item {
-      Surface(
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shape = RoundedCornerShape(22.dp),
-        modifier = Modifier
-          .fillMaxWidth()
-          .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(22.dp)),
-      ) {
+      item {
+        Surface(
+          color = MaterialTheme.colorScheme.surfaceContainer,
+          shape = RoundedCornerShape(20.dp),
+          modifier = Modifier.fillMaxWidth(),
+        ) {
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
           Text("Quick Mood Sparks", style = MaterialTheme.typography.titleMedium)
 
@@ -186,10 +199,8 @@ fun AiMoodDjScreen(
         item {
           Surface(
             color = MaterialTheme.colorScheme.surfaceContainer,
-            shape = RoundedCornerShape(22.dp),
-            modifier = Modifier
-              .fillMaxWidth()
-              .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f), RoundedCornerShape(22.dp)),
+            shape = RoundedCornerShape(20.dp),
+            modifier = Modifier.fillMaxWidth(),
           ) {
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
               Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -293,6 +304,7 @@ fun AiMoodDjScreen(
           }
         }
       }
+    }
     }
   }
 }

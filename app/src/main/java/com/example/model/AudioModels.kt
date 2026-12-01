@@ -104,7 +104,7 @@ data class SyncedUserAudioProfile(
   val spatializerStrength: Long = 250L,
   val crossfadeSeconds: Long = 5L,
   val aiEnhanceReason: String = "",
-  val activeMood: String = "Midnight Chill",
+  val activeMood: String = "All",
   val lastTrackId: String = "",
   val lastTrackTitle: String = "",
   val lastTrackArtist: String = "",

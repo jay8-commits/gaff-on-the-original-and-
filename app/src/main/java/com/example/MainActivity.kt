@@ -28,8 +28,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -295,6 +297,7 @@ private fun AuthenticatedAuraSoundApp(
           if (!useNavigationRail) {
             NavigationBar(
               containerColor = MaterialTheme.colorScheme.surface,
+              tonalElevation = 0.dp,
               modifier = Modifier.navigationBarsPadding(),
             ) {
               destinations.forEach { dest ->
@@ -303,6 +306,13 @@ private fun AuthenticatedAuraSoundApp(
                   onClick = { navigateToRoute(dest.route) },
                   icon = { Icon(dest.icon, contentDescription = dest.label) },
                   label = { Text(dest.label) },
+                  colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                    indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                  ),
                   modifier = Modifier.testTag(dest.testTag),
                 )
               }
@@ -327,6 +337,13 @@ private fun AuthenticatedAuraSoundApp(
                 onClick = { navigateToRoute(dest.route) },
                 icon = { Icon(dest.icon, contentDescription = dest.label) },
                 label = { Text(dest.label) },
+                colors = NavigationRailItemDefaults.colors(
+                  selectedIconColor = MaterialTheme.colorScheme.primary,
+                  selectedTextColor = MaterialTheme.colorScheme.primary,
+                  indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                  unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                  unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
                 modifier = Modifier.testTag(dest.testTag),
               )
             }
@@ -408,6 +425,9 @@ private fun AuthenticatedAuraSoundApp(
                 syncStatus = syncStatus,
                 adBlockerState = adBlockerState,
                 notificationPermissionGranted = notificationGranted,
+                currentTrackId = playbackState.currentTrack?.id,
+                isPlaying = playbackState.isPlaying,
+                downloadingIds = downloadingIds,
                 offlineTracks = offlineTracks,
                 allTracks = catalogTracks,
                 playlistsState = playlistsState,
@@ -428,7 +448,10 @@ private fun AuthenticatedAuraSoundApp(
                 },
                 onImportLocalAudio = viewModel::importLocalAudio,
                 onPlayTrack = viewModel::playTrackFromList,
+                onToggleFavorite = viewModel::toggleFavorite,
+                onDownloadOffline = viewModel::downloadTrackOffline,
                 onRemoveOfflineTrack = viewModel::removeOfflineTrack,
+                onAddTrackToPlaylist = viewModel::addTrackToPlaylist,
                 onPlayPlaylist = viewModel::playPlaylist,
                 onDeletePlaylist = viewModel::deletePlaylist,
                 onCreatePlaylist = { name, mood -> viewModel.createCustomPlaylist(name, mood, null) },

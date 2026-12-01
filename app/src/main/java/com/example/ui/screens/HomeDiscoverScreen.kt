@@ -2,7 +2,6 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,19 +23,12 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CloudOff
-import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Equalizer
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.PlaylistAdd
-import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -49,7 +41,6 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,9 +64,9 @@ import com.example.model.SyncedDynamicPlaylist
 import com.example.model.Track
 import com.example.model.UiState
 import com.example.network.AdBlockerState
-import com.example.ui.components.AnimatedSpectrumBars
 import com.example.ui.components.AuraCoverArtwork
-import com.example.ui.components.formatDurationMs
+import com.example.ui.components.CleanTrackRow
+import com.example.ui.components.TrackActionsBottomSheet
 import com.example.ui.viewmodel.SyncStatusUi
 
 @Composable
@@ -106,6 +97,7 @@ fun HomeDiscoverScreen(
   onOpenMoodDj: () -> Unit,
 ) {
   val moods = listOf("All", "Energized", "Midnight Chill", "Focus Flow", "Workout Beast", "Sunset Acoustic")
+  var trackForMenuSheet by remember { mutableStateOf<Track?>(null) }
   var trackForPlaylistDialog by remember { mutableStateOf<Track?>(null) }
 
   val filteredTracks = remember(tracks, activeMood, searchQuery) {
@@ -122,290 +114,217 @@ fun HomeDiscoverScreen(
 
   val playlists = (playlistsState as? UiState.Success)?.data ?: emptyList()
 
-  LazyColumn(
-    modifier = Modifier.fillMaxSize(),
-    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 140.dp),
-    verticalArrangement = Arrangement.spacedBy(16.dp),
-  ) {
-    // Top Header
-    item {
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-      ) {
-        Column {
-          Text(
-            text = "AuraSound",
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
+  Box(
+    modifier = Modifier
+      .fillMaxSize()
+      .background(
+        Brush.verticalGradient(
+          colors = listOf(
+            Color(0xFF141824),
+            MaterialTheme.colorScheme.background,
+            MaterialTheme.colorScheme.background,
           )
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-          ) {
-            Icon(
-              imageVector = Icons.Rounded.CloudDone,
-              contentDescription = null,
-              tint = MaterialTheme.colorScheme.primary,
-              modifier = Modifier.size(14.dp),
-            )
-            Text(
-              text = if (syncStatus.isSyncing) "Syncing..." else syncStatus.lastSyncLabel,
-              style = MaterialTheme.typography.labelSmall,
-              color = MaterialTheme.colorScheme.primary,
-            )
-          }
-        }
-
-        Surface(
-          color = if (offlineOnlyMode) MaterialTheme.colorScheme.tertiary.copy(alpha = 0.2f) else MaterialTheme.colorScheme.primaryContainer,
-          shape = RoundedCornerShape(24.dp),
-          modifier = Modifier
-            .clip(RoundedCornerShape(24.dp))
-            .clickable(onClick = onToggleOfflineOnly)
-            .testTag("offline_mode_toggle"),
+        )
+      )
+  ) {
+    LazyColumn(
+      modifier = Modifier.fillMaxSize(),
+      contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 148.dp),
+      verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+      // Minimal Luxury Header
+      item {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-          Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-          ) {
-            Icon(
-              imageVector = if (offlineOnlyMode) Icons.Rounded.CloudOff else Icons.Rounded.CloudDone,
-              contentDescription = null,
-              tint = if (offlineOnlyMode) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
-              modifier = Modifier.size(16.dp),
+          Column {
+            Text(
+              text = "AuraSound",
+              style = MaterialTheme.typography.headlineMedium,
+              color = MaterialTheme.colorScheme.onBackground,
             )
             Text(
-              text = if (offlineOnlyMode) "Offline Only" else "Online + Offline",
-              style = MaterialTheme.typography.labelMedium,
-              color = if (offlineOnlyMode) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
-            )
-          }
-        }
-      }
-    }
-
-    // AuraShield Ad Blocker & Background Audio Status Strip
-    item {
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Surface(
-          color = if (adBlockerState.enabled) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
-          } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh
-          },
-          shape = RoundedCornerShape(14.dp),
-          modifier = Modifier
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onToggleAdBlocker)
-            .testTag("discover_ad_blocker_chip"),
-        ) {
-          Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-          ) {
-            Icon(
-              imageVector = Icons.Rounded.Shield,
-              contentDescription = "AuraShield Ad Blocker",
-              tint = if (adBlockerState.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-              modifier = Modifier.size(15.dp),
-            )
-            Text(
-              text = if (adBlockerState.enabled) {
-                if (adBlockerState.blockedCount > 0) "Ad Blocker ON (${adBlockerState.blockedCount})" else "Ad-Free Shield ON"
-              } else {
-                "Ad Blocker OFF"
-              },
-              style = MaterialTheme.typography.labelMedium,
-              color = if (adBlockerState.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-          }
-        }
-
-        Surface(
-          color = MaterialTheme.colorScheme.surfaceContainer,
-          shape = RoundedCornerShape(14.dp),
-        ) {
-          Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-          ) {
-            Icon(
-              imageVector = Icons.Rounded.PlayCircle,
-              contentDescription = null,
-              tint = MaterialTheme.colorScheme.secondary,
-              modifier = Modifier.size(15.dp),
-            )
-            Text(
-              text = "Background Play Ready",
+              text = if (offlineOnlyMode) "Offline Listening" else "Full-Length Hi-Fi • Ad-Free",
               style = MaterialTheme.typography.labelMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
           }
+
+          Surface(
+            color = if (offlineOnlyMode) {
+              MaterialTheme.colorScheme.tertiary.copy(alpha = 0.16f)
+            } else {
+              MaterialTheme.colorScheme.surfaceContainerHigh
+            },
+            shape = RoundedCornerShape(24.dp),
+            modifier = Modifier
+              .clip(RoundedCornerShape(24.dp))
+              .clickable(onClick = onToggleOfflineOnly)
+              .testTag("offline_mode_toggle"),
+          ) {
+            Row(
+              modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+              Icon(
+                imageVector = if (offlineOnlyMode) Icons.Rounded.CloudOff else Icons.Rounded.CloudDone,
+                contentDescription = null,
+                tint = if (offlineOnlyMode) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(16.dp),
+              )
+              Text(
+                text = if (offlineOnlyMode) "Offline" else "Online",
+                style = MaterialTheme.typography.labelLarge,
+                color = if (offlineOnlyMode) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface,
+              )
+            }
+          }
         }
       }
-    }
 
-    // Search Bar
-    item {
-      OutlinedTextField(
-        value = searchQuery,
-        onValueChange = onSearchQueryChange,
-        placeholder = { Text("Search songs, artists, or browse online...") },
-        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-        trailingIcon = {
-          Row(verticalAlignment = Alignment.CenterVertically) {
+      // Clean Search Pill (auto-searches online as user types)
+      item {
+        OutlinedTextField(
+          value = searchQuery,
+          onValueChange = onSearchQueryChange,
+          placeholder = { Text("Search full songs, artists, or genres...") },
+          leadingIcon = {
+            Icon(
+              Icons.Rounded.Search,
+              contentDescription = null,
+              tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          },
+          trailingIcon = {
             if (searchQuery.isNotBlank()) {
               IconButton(onClick = { onSearchQueryChange("") }) {
                 Icon(Icons.Rounded.Close, contentDescription = "Clear search")
               }
             }
-            if (!offlineOnlyMode) {
-              TextButton(
-                onClick = { onExecuteOnlineSearch(searchQuery) },
-                modifier = Modifier.testTag("search_online_button"),
-              ) {
-                Text("Online")
-              }
-            }
-          }
-        },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = {
-          if (!offlineOnlyMode) onExecuteOnlineSearch(searchQuery)
-        }),
-        shape = RoundedCornerShape(16.dp),
-        colors = OutlinedTextFieldDefaults.colors(
-          focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-          unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-          focusedBorderColor = MaterialTheme.colorScheme.primary,
-          unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-        ),
-        modifier = Modifier
-          .fillMaxWidth()
-          .testTag("discover_search_input"),
-      )
-    }
-
-    // Hero Studio & AI Quick Hub
-    item {
-      Box(
-        modifier = Modifier
-          .fillMaxWidth()
-          .height(148.dp)
-          .clip(RoundedCornerShape(22.dp))
-          .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(22.dp)),
-      ) {
-        Image(
-          painter = painterResource(id = R.drawable.img_hero_studio),
-          contentDescription = "Sound DSP & AI Studio",
-          contentScale = ContentScale.Crop,
-          modifier = Modifier.fillMaxSize(),
+          },
+          singleLine = true,
+          keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+          keyboardActions = KeyboardActions(onSearch = {
+            if (!offlineOnlyMode) onExecuteOnlineSearch(searchQuery)
+          }),
+          shape = RoundedCornerShape(28.dp),
+          colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+            focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
+            unfocusedBorderColor = Color.Transparent,
+          ),
+          modifier = Modifier
+            .fillMaxWidth()
+            .testTag("discover_search_input"),
         )
+      }
+
+      // Sleek Compact Sound Studio Card (single clean tap target)
+      item {
         Box(
           modifier = Modifier
-            .fillMaxSize()
-            .background(
-              Brush.horizontalGradient(
-                colors = listOf(Color(0xE6090B12), Color(0x88090B12))
-              )
-            )
-            .padding(16.dp),
+            .fillMaxWidth()
+            .height(96.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .clickable(onClick = onOpenSoundStudio)
+            .testTag("hero_open_studio"),
         ) {
-          Column(
+          Image(
+            painter = painterResource(id = R.drawable.img_hero_studio),
+            contentDescription = "Sound DSP Studio",
+            contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.SpaceBetween,
+          )
+          Box(
+            modifier = Modifier
+              .fillMaxSize()
+              .background(
+                Brush.horizontalGradient(
+                  colors = listOf(Color(0xE60A0B0F), Color(0x990A0B0F))
+                )
+              )
+              .padding(horizontal = 18.dp, vertical = 14.dp),
           ) {
-            Column {
-              Text(
-                text = "DSP: ${dspState.eqPresetName}",
-                style = MaterialTheme.typography.titleLarge,
-                color = Color.White,
-              )
-              Text(
-                text = "Volume Boost +%.1f dB • Crossfade ${dspState.crossfadeSeconds}s".format(dspState.loudnessBoostMb / 100f),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-              )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-              Surface(
-                color = MaterialTheme.colorScheme.primary,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier
-                  .clip(RoundedCornerShape(12.dp))
-                  .clickable(onClick = onOpenSoundStudio)
-                  .testTag("hero_open_studio"),
-              ) {
-                Row(
-                  modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                  verticalAlignment = Alignment.CenterVertically,
-                  horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                  Icon(Icons.Rounded.Equalizer, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
-                  Text("EQ & Boost", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimary)
+            Row(
+              modifier = Modifier.fillMaxSize(),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+              Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                  Icon(
+                    imageVector = Icons.Rounded.Equalizer,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp),
+                  )
+                  Text(
+                    text = dspState.eqPresetName,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                  )
                 }
+                Text(
+                  text = "Boost +%.1f dB • ${dspState.crossfadeSeconds}s Crossfade".format(dspState.loudnessBoostMb / 100f),
+                  style = MaterialTheme.typography.bodyMedium,
+                  color = Color(0xFFD0D6E2),
+                )
               }
-              Surface(
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier
-                  .clip(RoundedCornerShape(12.dp))
-                  .clickable(onClick = onOpenMoodDj)
-                  .testTag("hero_open_mood_dj"),
-              ) {
-                Row(
-                  modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                  verticalAlignment = Alignment.CenterVertically,
-                  horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                  Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(16.dp))
-                  Text("AI Mood DJ", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                }
-              }
+              Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = "Open Sound Studio",
+                tint = Color.White,
+              )
             }
           }
         }
       }
-    }
 
-    // Dynamic Playlists Carousel
-    if (playlists.isNotEmpty()) {
-      item {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-          Text(
-            text = "Dynamic Cloud Playlists",
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onBackground,
-          )
-          LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(playlists, key = { it.id }) { pl ->
-              Surface(
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                shape = RoundedCornerShape(18.dp),
-                modifier = Modifier
-                  .width(156.dp)
-                  .clip(RoundedCornerShape(18.dp))
-                  .clickable { onPlayPlaylist(pl) },
+      // Dynamic Playlists Carousel (clean album tiles)
+      if (playlists.isNotEmpty()) {
+        item {
+          Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Text(
+                text = "Made For You",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+              )
+              TextButton(
+                onClick = onOpenMoodDj,
+                modifier = Modifier.testTag("hero_open_mood_dj"),
               ) {
-                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(4.dp))
+                Text("AI Mix")
+              }
+            }
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+              items(playlists, key = { it.id }) { pl ->
+                Column(
+                  modifier = Modifier
+                    .width(136.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable { onPlayPlaylist(pl) },
+                  verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                   AuraCoverArtwork(
                     artworkUrl = "",
                     coverKey = pl.coverKey,
                     contentDescription = pl.name,
                     modifier = Modifier
                       .fillMaxWidth()
-                      .height(110.dp),
-                    cornerRadius = 12.dp,
+                      .height(136.dp),
+                    cornerRadius = 14.dp,
                   )
                   Text(
                     text = pl.name,
@@ -414,11 +333,10 @@ fun HomeDiscoverScreen(
                     overflow = TextOverflow.Ellipsis,
                   )
                   Text(
-                    text = "${pl.trackIds.size} tracks • ${pl.mood}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    text = "${pl.trackIds.size} songs",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                   )
                 }
               }
@@ -426,219 +344,111 @@ fun HomeDiscoverScreen(
           }
         }
       }
-    }
 
-    // Mood Filter Chips
-    item {
-      LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(moods) { mood ->
-          val selected = mood == activeMood
-          FilterChip(
-            selected = selected,
-            onClick = { onSelectMood(mood) },
-            label = { Text(mood) },
-            colors = FilterChipDefaults.filterChipColors(
-              selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-              selectedLabelColor = MaterialTheme.colorScheme.primary,
-            ),
-          )
+      // Clean Mood Pills
+      item {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          items(moods) { mood ->
+            val selected = mood == activeMood
+            FilterChip(
+              selected = selected,
+              onClick = { onSelectMood(mood) },
+              label = { Text(mood) },
+              border = null,
+              shape = RoundedCornerShape(20.dp),
+              colors = FilterChipDefaults.filterChipColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+              ),
+            )
+          }
         }
       }
-    }
 
-    // Online loading state
-    if (onlineSearchState is UiState.Loading && !offlineOnlyMode) {
+      if (onlineSearchState is UiState.Loading && !offlineOnlyMode) {
+        item {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Loading full-length songs...", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          }
+        }
+      }
+
+      // Songs Section Header
       item {
         Row(
           modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.Center,
+          horizontalArrangement = Arrangement.SpaceBetween,
           verticalAlignment = Alignment.CenterVertically,
         ) {
-          CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-          Spacer(modifier = Modifier.width(8.dp))
-          Text("Discovering online tracks...", style = MaterialTheme.typography.bodyMedium)
+          Text(
+            text = if (offlineOnlyMode) "Offline Vault (${filteredTracks.size})" else "All Songs (${filteredTracks.size})",
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onBackground,
+          )
         }
       }
-    }
 
-    // Tracks Header
-    item {
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Text(
-          text = if (offlineOnlyMode) "Offline Vault (${filteredTracks.size})" else "For You & Online Discovery (${filteredTracks.size})",
-          style = MaterialTheme.typography.titleLarge,
-          color = MaterialTheme.colorScheme.onBackground,
-        )
-        if (dspState.loudnessBoostMb > 0) {
-          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Icon(Icons.Rounded.VolumeUp, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(16.dp))
-            Text(
-              text = "+%.1fdB".format(dspState.loudnessBoostMb / 100f),
-              style = MaterialTheme.typography.labelMedium,
-              color = MaterialTheme.colorScheme.tertiary,
-            )
-          }
-        }
-      }
-    }
-
-    if (filteredTracks.isEmpty()) {
-      item {
-        Surface(
-          color = MaterialTheme.colorScheme.surfaceContainer,
-          shape = RoundedCornerShape(18.dp),
-          modifier = Modifier.fillMaxWidth(),
-        ) {
-          Column(
-            modifier = Modifier.padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+      if (filteredTracks.isEmpty()) {
+        item {
+          Surface(
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.fillMaxWidth(),
           ) {
-            Icon(Icons.Rounded.CloudOff, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(36.dp))
-            Text("No matching tracks", style = MaterialTheme.typography.titleMedium)
-            Text(
-              text = if (offlineOnlyMode) "Download songs online or import audio from your device in Library." else "Try searching another artist or clearing your mood filter.",
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-          }
-        }
-      }
-    } else {
-      items(filteredTracks, key = { it.id }) { track ->
-        val isActive = track.id == currentTrackId
-        val isDownloading = track.id in downloadingIds
-        Surface(
-          color = if (isActive) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surfaceContainer,
-          shape = RoundedCornerShape(16.dp),
-          modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable { onPlayTrack(track, filteredTracks) }
-            .testTag("track_card_${track.id}"),
-        ) {
-          Row(
-            modifier = Modifier.padding(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
-            AuraCoverArtwork(
-              artworkUrl = track.artworkUrl,
-              coverKey = track.coverKey,
-              contentDescription = track.title,
-              modifier = Modifier.size(56.dp),
-              cornerRadius = 12.dp,
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-              Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                  text = track.title,
-                  style = MaterialTheme.typography.titleMedium,
-                  color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                  maxLines = 1,
-                  overflow = TextOverflow.Ellipsis,
-                  modifier = Modifier.weight(1f, fill = false),
-                )
-                if (isActive) {
-                  AnimatedSpectrumBars(isPlaying = isPlaying, barCount = 3, maxHeight = 14.dp)
-                }
-              }
+            Column(
+              modifier = Modifier.padding(24.dp),
+              horizontalAlignment = Alignment.CenterHorizontally,
+              verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              Icon(Icons.Rounded.CloudOff, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(34.dp))
+              Text("No matching songs", style = MaterialTheme.typography.titleMedium)
               Text(
-                text = "${track.artist} • ${track.genre}",
+                text = if (offlineOnlyMode) "Import audio from your phone or download tracks online." else "Try clearing your filter or searching another song.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
               )
-              Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                  text = formatDurationMs(track.durationMs),
-                  style = MaterialTheme.typography.labelSmall,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (track.downloadedOffline) {
-                  Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(6.dp)) {
-                    Text(
-                      text = "OFFLINE",
-                      style = MaterialTheme.typography.labelSmall,
-                      color = MaterialTheme.colorScheme.primary,
-                      modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
-                    )
-                  }
-                } else if (!track.isFullTrack) {
-                  Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(6.dp)) {
-                    Text(
-                      text = "PREVIEW",
-                      style = MaterialTheme.typography.labelSmall,
-                      color = MaterialTheme.colorScheme.onSurfaceVariant,
-                      modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
-                    )
-                  }
-                }
-              }
-            }
-
-            if (!track.downloadedOffline && track.streamUrl.isNotBlank()) {
-              IconButton(
-                onClick = { onDownloadOffline(track) },
-                modifier = Modifier.minimumInteractiveComponentSize(),
-              ) {
-                if (isDownloading) {
-                  CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                } else {
-                  Icon(
-                    imageVector = Icons.Rounded.Download,
-                    contentDescription = "Save offline",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                  )
-                }
-              }
-            } else if (track.downloadedOffline) {
-              Icon(
-                imageVector = Icons.Rounded.CheckCircle,
-                contentDescription = "Offline ready",
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(horizontal = 10.dp).size(20.dp),
-              )
-            }
-
-            IconButton(
-              onClick = { onToggleFavorite(track) },
-              modifier = Modifier.minimumInteractiveComponentSize(),
-            ) {
-              Icon(
-                imageVector = if (track.favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                contentDescription = "Favorite",
-                tint = if (track.favorite) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-              )
-            }
-
-            if (playlists.isNotEmpty()) {
-              IconButton(
-                onClick = { trackForPlaylistDialog = track },
-                modifier = Modifier.minimumInteractiveComponentSize(),
-              ) {
-                Icon(
-                  imageVector = Icons.Rounded.PlaylistAdd,
-                  contentDescription = "Add to playlist",
-                  tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-              }
             }
           }
+        }
+      } else {
+        items(filteredTracks, key = { it.id }) { track ->
+          CleanTrackRow(
+            track = track,
+            isActive = track.id == currentTrackId,
+            isPlaying = isPlaying,
+            isDownloading = track.id in downloadingIds,
+            onClick = { onPlayTrack(track, filteredTracks) },
+            onOpenMenu = { trackForMenuSheet = track },
+            modifier = Modifier.testTag("track_card_${track.id}"),
+          )
         }
       }
     }
   }
 
+  trackForMenuSheet?.let { selected ->
+    TrackActionsBottomSheet(
+      track = selected,
+      hasPlaylists = playlists.isNotEmpty(),
+      onDismiss = { trackForMenuSheet = null },
+      onToggleFavorite = { onToggleFavorite(selected) },
+      onDownloadOffline = { onDownloadOffline(selected) },
+      onAddToPlaylist = { trackForPlaylistDialog = selected },
+    )
+  }
+
   trackForPlaylistDialog?.let { selectedTrack ->
     AlertDialog(
       onDismissRequest = { trackForPlaylistDialog = null },
-      title = { Text("Add '${selectedTrack.title}' to playlist") },
+      title = { Text("Add to Playlist") },
       text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
           playlists.forEach { playlist ->
@@ -654,12 +464,12 @@ fun HomeDiscoverScreen(
                 },
             ) {
               Row(
-                modifier = Modifier.padding(12.dp),
+                modifier = Modifier.padding(14.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
               ) {
                 Text(playlist.name, style = MaterialTheme.typography.titleMedium)
-                Text("${playlist.trackIds.size} songs", style = MaterialTheme.typography.labelSmall)
+                Text("${playlist.trackIds.size} songs", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
               }
             }
           }

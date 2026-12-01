@@ -93,45 +93,52 @@ fun SoundStudioScreen(
 
   val cloudPresets = (cloudPresetsState as? UiState.Success)?.data ?: emptyList()
 
-  LazyColumn(
-    modifier = Modifier.fillMaxSize(),
-    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 140.dp),
-    verticalArrangement = Arrangement.spacedBy(16.dp),
+  Box(
+    modifier = Modifier
+      .fillMaxSize()
+      .background(
+        Brush.verticalGradient(
+          colors = listOf(
+            Color(0xFF141824),
+            MaterialTheme.colorScheme.background,
+            MaterialTheme.colorScheme.background,
+          )
+        )
+      )
   ) {
-    item {
-      Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-          text = "Sound DSP Studio",
-          style = MaterialTheme.typography.headlineMedium,
-          color = MaterialTheme.colorScheme.onBackground,
-        )
-        Text(
-          text = if (currentTrack != null) {
-            "Mastering '${currentTrack.title}' • ${if (dspState.hardwareEqActive) "Hardware DSP Active" else "Software Profile Ready"}"
-          } else {
-            "Super Loudness Amplifier, 5-Band EQ & AI Sound Mastering"
-          },
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    LazyColumn(
+      modifier = Modifier.fillMaxSize(),
+      contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 148.dp),
+      verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+      item {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+          Text(
+            text = "Sound DSP Studio",
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+          )
+          Text(
+            text = if (currentTrack != null) {
+              "Mastering '${currentTrack.title}' • ${if (dspState.hardwareEqActive) "Hardware DSP Active" else "Software Profile"}"
+            } else {
+              "Volume Booster, 5-Band EQ & AI Mastering"
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
       }
-    }
 
-    // 1. Super Volume Booster Card (Beyond System Max)
-    item {
-      val boostDb = dspState.loudnessBoostMb / 100f
-      val loudnessPercent = 100 + ((dspState.loudnessBoostMb / 1500f) * 100).toInt()
-      Surface(
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shape = RoundedCornerShape(22.dp),
-        modifier = Modifier
-          .fillMaxWidth()
-          .border(
-            width = 1.dp,
-            color = if (dspState.loudnessBoostMb > 1000) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outline,
-            shape = RoundedCornerShape(22.dp),
-          ),
-      ) {
+      // 1. Super Volume Booster Card (Beyond System Max)
+      item {
+        val boostDb = dspState.loudnessBoostMb / 100f
+        val loudnessPercent = 100 + ((dspState.loudnessBoostMb / 1500f) * 100).toInt()
+        Surface(
+          color = MaterialTheme.colorScheme.surfaceContainer,
+          shape = RoundedCornerShape(20.dp),
+          modifier = Modifier.fillMaxWidth(),
+        ) {
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
           Row(
             modifier = Modifier.fillMaxWidth(),
@@ -218,10 +225,8 @@ fun SoundStudioScreen(
     item {
       Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
-        shape = RoundedCornerShape(22.dp),
-        modifier = Modifier
-          .fillMaxWidth()
-          .border(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f), RoundedCornerShape(22.dp)),
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.fillMaxWidth(),
       ) {
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
           Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -245,7 +250,10 @@ fun SoundStudioScreen(
                 selected = device == selectedDevice,
                 onClick = { selectedDevice = device },
                 label = { Text(device) },
+                border = null,
                 colors = FilterChipDefaults.filterChipColors(
+                  containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                  labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
                   selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                   selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 ),
@@ -434,6 +442,13 @@ fun SoundStudioScreen(
                 selected = dspState.eqPresetName == preset.name,
                 onClick = { onApplyPreset(preset) },
                 label = { Text(preset.name) },
+                border = null,
+                colors = FilterChipDefaults.filterChipColors(
+                  containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                  labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                  selectedContainerColor = MaterialTheme.colorScheme.primary,
+                  selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                ),
               )
             }
             cloudPresets.forEach { cp ->
@@ -451,6 +466,13 @@ fun SoundStudioScreen(
                 selected = dspState.eqPresetName == cp.name,
                 onClick = { onApplyPreset(domain) },
                 label = { Text(cp.name) },
+                border = null,
+                colors = FilterChipDefaults.filterChipColors(
+                  containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                  labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                  selectedContainerColor = MaterialTheme.colorScheme.primary,
+                  selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                ),
                 trailingIcon = {
                   IconButton(
                     onClick = { onDeleteCloudPreset(cp.id) },
@@ -560,6 +582,7 @@ fun SoundStudioScreen(
           }
         }
       }
+    }
     }
   }
 

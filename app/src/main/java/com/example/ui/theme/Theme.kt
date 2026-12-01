@@ -7,16 +7,16 @@ import androidx.compose.ui.graphics.Color
 
 private val AuraDarkColorScheme =
   darkColorScheme(
-    primary = ElectricCyan,
-    onPrimary = ObsidianVoid,
-    primaryContainer = DeepCyanContainer,
-    onPrimaryContainer = ElectricCyan,
+    primary = AuraEmerald,
+    onPrimary = Color(0xFF06150B),
+    primaryContainer = DeepEmeraldContainer,
+    onPrimaryContainer = AuraEmerald,
     secondary = LuminousViolet,
-    onSecondary = Color.White,
+    onSecondary = Color(0xFF130B29),
     secondaryContainer = DeepVioletContainer,
-    onSecondaryContainer = Color(0xFFE7DAFF),
+    onSecondaryContainer = Color(0xFFEAE3FF),
     tertiary = WarmAmber,
-    onTertiary = ObsidianVoid,
+    onTertiary = Color(0xFF1E1302),
     background = ObsidianVoid,
     onBackground = TextPrimary,
     surface = StudioSurface,
@@ -27,7 +27,7 @@ private val AuraDarkColorScheme =
     surfaceContainerHigh = StudioSurfaceBright,
     outline = OutlineSubtle,
     error = CoralAlert,
-    onError = ObsidianVoid,
+    onError = Color(0xFF1E0409),
   )
 
 @Composable

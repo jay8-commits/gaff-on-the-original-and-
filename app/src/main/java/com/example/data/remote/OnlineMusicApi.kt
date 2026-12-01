@@ -16,6 +16,9 @@ private const val TAG = "OnlineMusicApi"
 class OnlineMusicRepository(
   private val okHttpClient: OkHttpClient = AuraShieldManager.sharedOkHttpClient,
 ) {
+  @Volatile
+  private var cachedAudiusHost: String? = null
+
   fun getCuratedStudioCatalog(): List<Track> = listOf(
     Track(
       id = "studio_helix_01",
@@ -71,6 +74,45 @@ class OnlineMusicRepository(
     ),
     Track(
       id = "studio_helix_05",
+      title = "Solaris Drift",
+      artist = "Daybreak Collective",
+      album = "Warm Horizon",
+      streamUrl = "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-5.mp3",
+      coverKey = "euphoria",
+      durationMs = 354000L,
+      genre = "Melodic House",
+      moodTag = "Energized",
+      sourceType = TrackSourceType.ONLINE,
+      isFullTrack = true,
+    ),
+    Track(
+      id = "studio_helix_06",
+      title = "Oceanic Pulse",
+      artist = "Tidal Harmonics",
+      album = "Deep Blue",
+      streamUrl = "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-6.mp3",
+      coverKey = "midnight",
+      durationMs = 285000L,
+      genre = "Chillwave",
+      moodTag = "Midnight Chill",
+      sourceType = TrackSourceType.ONLINE,
+      isFullTrack = true,
+    ),
+    Track(
+      id = "studio_helix_07",
+      title = "Titanium Sprint",
+      artist = "Pulse Mechanics",
+      album = "Velocity",
+      streamUrl = "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-7.mp3",
+      coverKey = "studio",
+      durationMs = 315000L,
+      genre = "Tech House",
+      moodTag = "Workout Beast",
+      sourceType = TrackSourceType.ONLINE,
+      isFullTrack = true,
+    ),
+    Track(
+      id = "studio_helix_08",
       title = "Golden Hour Vinyl",
       artist = "Manila Sunset",
       album = "Analog Dreams",
@@ -83,7 +125,20 @@ class OnlineMusicRepository(
       isFullTrack = true,
     ),
     Track(
-      id = "studio_helix_06",
+      id = "studio_helix_09",
+      title = "Velvet Skyline",
+      artist = "Nocturne Echo",
+      album = "After Hours",
+      streamUrl = "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-9.mp3",
+      coverKey = "midnight",
+      durationMs = 382000L,
+      genre = "Future Garage",
+      moodTag = "Midnight Chill",
+      sourceType = TrackSourceType.ONLINE,
+      isFullTrack = true,
+    ),
+    Track(
+      id = "studio_helix_10",
       title = "Cybernetic Rain",
       artist = "Vespera DSP",
       album = "Nocturne 2099",
@@ -96,7 +151,20 @@ class OnlineMusicRepository(
       isFullTrack = true,
     ),
     Track(
-      id = "studio_helix_07",
+      id = "studio_helix_11",
+      title = "Cloudline Study",
+      artist = "Mono & Tape",
+      album = "Quiet Hours",
+      streamUrl = "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-11.mp3",
+      coverKey = "chill",
+      durationMs = 335000L,
+      genre = "Ambient",
+      moodTag = "Focus Flow",
+      sourceType = TrackSourceType.ONLINE,
+      isFullTrack = true,
+    ),
+    Track(
+      id = "studio_helix_12",
       title = "Prism Resonance",
       artist = "Solstice Waves",
       album = "Chromatic",
@@ -109,7 +177,20 @@ class OnlineMusicRepository(
       isFullTrack = true,
     ),
     Track(
-      id = "studio_helix_08",
+      id = "studio_helix_13",
+      title = "Warm Ember Strings",
+      artist = "Harbor Sessions",
+      album = "Acoustic Horizon",
+      streamUrl = "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-14.mp3",
+      coverKey = "chill",
+      durationMs = 296000L,
+      genre = "Acoustic Chill",
+      moodTag = "Sunset Acoustic",
+      sourceType = TrackSourceType.ONLINE,
+      isFullTrack = true,
+    ),
+    Track(
+      id = "studio_helix_14",
       title = "Deep Spatial Drift",
       artist = "Obsidian Harmonics",
       album = "Zero Gravity",
@@ -123,11 +204,44 @@ class OnlineMusicRepository(
     ),
   )
 
+  private fun resolveAudiusHost(): String {
+    cachedAudiusHost?.let { return it }
+    val fallback = "https://discoveryprovider.audius.co"
+    return try {
+      val req = Request.Builder()
+        .url("https://api.audius.co")
+        .header("Accept", "application/json")
+        .build()
+      okHttpClient.newCall(req).execute().use { resp ->
+        if (resp.isSuccessful) {
+          val data = JSONObject(resp.body?.string().orEmpty()).optJSONArray("data")
+          val first = data?.optString(0).orEmpty().trimEnd('/')
+          if (first.startsWith("https://")) {
+            cachedAudiusHost = first
+            return first
+          }
+        }
+      }
+      fallback
+    } catch (_: Exception) {
+      fallback
+    }
+  }
+
+  /**
+   * Streams full-length tracks (no 30-second previews) via Audius Discovery API.
+   */
   suspend fun searchOnlineCatalog(query: String): Result<List<Track>> = withContext(Dispatchers.IO) {
     try {
-      val cleanQuery = query.trim().ifBlank { "opm hits chill electronic" }
-      val encoded = URLEncoder.encode(cleanQuery, "UTF-8")
-      val url = "https://itunes.apple.com/search?term=$encoded&media=music&entity=song&limit=25"
+      val host = resolveAudiusHost()
+      val cleanQuery = query.trim()
+      val url = if (cleanQuery.isBlank()) {
+        "$host/v1/tracks/trending?time=week&limit=30&app_name=AuraSound"
+      } else {
+        val encoded = URLEncoder.encode(cleanQuery, "UTF-8")
+        "$host/v1/tracks/search?query=$encoded&limit=30&app_name=AuraSound"
+      }
+
       val request = Request.Builder()
         .url(url)
         .header("Accept", "application/json")
@@ -135,44 +249,53 @@ class OnlineMusicRepository(
 
       okHttpClient.newCall(request).execute().use { response ->
         if (!response.isSuccessful) {
+          cachedAudiusHost = null
           return@withContext Result.failure(IllegalStateException("Online catalog returned HTTP ${response.code}"))
         }
         val raw = response.body?.string().orEmpty()
         val root = JSONObject(raw)
-        val results = root.optJSONArray("results") ?: return@withContext Result.success(emptyList())
+        val results = root.optJSONArray("data") ?: return@withContext Result.success(emptyList())
         val parsed = mutableListOf<Track>()
+
         for (i in 0 until results.length()) {
           val item = results.optJSONObject(i) ?: continue
-          val previewUrl = item.optString("previewUrl", "")
-          val title = item.optString("trackName", "")
-          if (previewUrl.isBlank() || title.isBlank()) continue
-          val artist = item.optString("artistName", "Unknown Artist")
-          if (AuraShieldManager.shouldBlockTrack(title, artist, previewUrl)) continue
-          val trackId = "itunes_${item.optLong("trackId", i.toLong())}"
-          val album = item.optString("collectionName", "Single")
-          val artwork = item.optString("artworkUrl100", "").replace("100x100bb", "600x600bb")
-          val duration = item.optLong("trackTimeMillis", 30000L)
-          val genre = item.optString("primaryGenreName", "Pop")
-          val mood = inferMoodFromGenre(genre)
+          val rawId = item.optString("id", "")
+          val title = item.optString("title", "").trim()
+          val isStreamable = item.optBoolean("is_streamable", true)
+          if (rawId.isBlank() || title.isBlank() || !isStreamable) continue
+
+          val userObj = item.optJSONObject("user")
+          val artist = userObj?.optString("name", "").orEmpty().ifBlank { "Independent Artist" }
+          val streamUrl = "$host/v1/tracks/$rawId/stream?app_name=AuraSound"
+          if (AuraShieldManager.shouldBlockTrack(title, artist, streamUrl)) continue
+
+          val artworkObj = item.optJSONObject("artwork")
+          val artworkUrl = artworkObj?.optString("480x480", "").orEmpty()
+            .ifBlank { artworkObj?.optString("150x150", "").orEmpty() }
+          val durationSec = item.optLong("duration", 180L).coerceAtLeast(30L)
+          val genre = item.optString("genre", "Music").ifBlank { "Music" }
+          val rawMood = item.optString("mood", "")
+          val moodTag = if (rawMood.isNotBlank()) mapMoodTag(rawMood, genre) else inferMoodFromGenre(genre)
+
           parsed.add(
             Track(
-              id = trackId,
+              id = "audius_$rawId",
               title = title,
               artist = artist,
-              album = album,
-              streamUrl = previewUrl,
-              artworkUrl = artwork,
+              album = genre,
+              streamUrl = streamUrl,
+              artworkUrl = artworkUrl,
               coverKey = when (i % 4) {
                 0 -> "midnight"
                 1 -> "euphoria"
                 2 -> "chill"
                 else -> "studio"
               },
-              durationMs = duration,
+              durationMs = durationSec * 1000L,
               genre = genre,
-              moodTag = mood,
+              moodTag = moodTag,
               sourceType = TrackSourceType.ONLINE,
-              isFullTrack = false,
+              isFullTrack = true,
             )
           )
         }
@@ -184,13 +307,25 @@ class OnlineMusicRepository(
     }
   }
 
+  private fun mapMoodTag(rawMood: String, genre: String): String {
+    val m = rawMood.lowercase()
+    return when {
+      "energetic" in m || "upbeat" in m || "exciting" in m -> "Energized"
+      "aggressive" in m || "empowering" in m || "fierce" in m -> "Workout Beast"
+      "chill" in m || "melancholy" in m || "romantic" in m || "peaceful" in m -> "Midnight Chill"
+      "sentimental" in m || "tender" in m -> "Sunset Acoustic"
+      "cool" in m || "easygoing" in m || "sophisticated" in m -> "Focus Flow"
+      else -> inferMoodFromGenre(genre)
+    }
+  }
+
   private fun inferMoodFromGenre(genre: String): String {
     val g = genre.lowercase()
     return when {
-      "hip-hop" in g || "rap" in g || "dance" in g || "electronic" in g -> "Energized"
-      "r&b" in g || "soul" in g || "jazz" in g -> "Midnight Chill"
-      "acoustic" in g || "folk" in g || "singer" in g -> "Sunset Acoustic"
-      "rock" in g || "metal" in g -> "Workout Beast"
+      "hip-hop" in g || "rap" in g || "dance" in g || "electronic" in g || "house" in g || "pop" in g -> "Energized"
+      "r&b" in g || "soul" in g || "jazz" in g || "ambient" in g -> "Midnight Chill"
+      "acoustic" in g || "folk" in g || "singer" in g || "country" in g -> "Sunset Acoustic"
+      "rock" in g || "metal" in g || "drum" in g || "trap" in g -> "Workout Beast"
       else -> "Focus Flow"
     }
   }

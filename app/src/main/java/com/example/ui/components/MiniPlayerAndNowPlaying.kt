@@ -89,12 +89,11 @@ fun MiniPlayerBar(
     modifier = modifier
       .fillMaxWidth()
       .padding(horizontal = 12.dp, vertical = 6.dp)
-      .clip(RoundedCornerShape(18.dp))
-      .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(18.dp))
+      .clip(RoundedCornerShape(16.dp))
       .clickable(onClick = onExpand)
       .testTag("mini_player_bar"),
-    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
-    tonalElevation = 8.dp,
+    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    tonalElevation = 6.dp,
   ) {
     Column {
       Row(
@@ -246,9 +245,9 @@ fun NowPlayingSheet(
         .background(
           Brush.verticalGradient(
             colors = listOf(
-              Color(0xFF161E34),
+              Color(0xFF181D29),
               MaterialTheme.colorScheme.background,
-              Color(0xFF06080E),
+              Color(0xFF07080C),
             )
           )
         )
@@ -305,7 +304,7 @@ fun NowPlayingSheet(
         }
       }
 
-      // Cover Art with Aura Ring
+      // Cover Art
       Box(
         modifier = Modifier
           .fillMaxWidth()
@@ -316,19 +315,8 @@ fun NowPlayingSheet(
           artworkUrl = track.artworkUrl,
           coverKey = track.coverKey,
           contentDescription = track.title,
-          modifier = Modifier
-            .size(290.dp)
-            .border(
-              width = 2.dp,
-              brush = Brush.linearGradient(
-                listOf(
-                  MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
-                  MaterialTheme.colorScheme.secondary.copy(alpha = 0.8f),
-                )
-              ),
-              shape = RoundedCornerShape(28.dp),
-            ),
-          cornerRadius = 28.dp,
+          modifier = Modifier.size(290.dp),
+          cornerRadius = 24.dp,
         )
       }
 
@@ -527,11 +515,7 @@ fun NowPlayingSheet(
           modifier = Modifier
             .size(72.dp)
             .clip(CircleShape)
-            .background(
-              Brush.linearGradient(
-                listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary)
-              )
-            )
+            .background(MaterialTheme.colorScheme.primary)
             .clickable(onClick = onTogglePlayPause)
             .testTag("now_playing_play_pause"),
           contentAlignment = Alignment.Center,
