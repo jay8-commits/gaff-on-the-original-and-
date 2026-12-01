@@ -69,6 +69,7 @@ import com.example.data.remote.FirestoreSyncRepository
 import com.example.data.remote.OnlineMusicRepository
 import com.example.firebase.authStateFlow
 import com.example.firebase.configureAppCheck
+import com.example.firebase.isFirebaseConfigured
 import com.example.firebase.signOut
 import com.example.network.AuraShieldManager
 import com.example.ui.components.MiniPlayerBar
@@ -83,7 +84,6 @@ import com.example.ui.viewmodel.AuraSoundViewModel
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
-import com.google.firebase.firestore.FirebaseFirestore
 
 const val ROUTE_DISCOVER = "discover"
 const val ROUTE_STUDIO = "sound_studio"
@@ -120,7 +120,23 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun AuraSoundRoot(auth: FirebaseAuth = Firebase.auth) {
+fun AuraSoundRoot() {
+  val context = LocalContext.current
+  val firebaseConfigured = remember(context) { isFirebaseConfigured(context) }
+
+  if (!firebaseConfigured) {
+    key("local_device_user") {
+      AuthenticatedAuraSoundApp(
+        currentUserId = "local_device_user",
+        userDisplayName = "Local Studio",
+        userEmail = "Local Audio Mode (add google-services.json for Cloud Sync)",
+        firebaseConfigured = false,
+      )
+    }
+    return
+  }
+
+  val auth = remember { Firebase.auth }
   var currentUser by remember { mutableStateOf(auth.currentUser) }
 
   DisposableEffect(auth) {
@@ -146,6 +162,7 @@ fun AuraSoundRoot(auth: FirebaseAuth = Firebase.auth) {
         currentUserId = uid,
         userDisplayName = displayName,
         userEmail = email,
+        firebaseConfigured = true,
       )
     }
   }
@@ -156,10 +173,13 @@ private fun AuthenticatedAuraSoundApp(
   currentUserId: String,
   userDisplayName: String,
   userEmail: String,
+  firebaseConfigured: Boolean,
 ) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
-  val credentialManager = remember(context) { CredentialManager.create(context) }
+  val credentialManager = remember(context) {
+    runCatching { CredentialManager.create(context) }.getOrNull()
+  }
 
   var notificationGranted by remember {
     mutableStateOf(
@@ -185,8 +205,6 @@ private fun AuthenticatedAuraSoundApp(
         val app = checkNotNull(this[APPLICATION_KEY]) {
           "APPLICATION_KEY missing from CreationExtras"
         }
-        val databaseId = app.getString(R.string.firestore_database_id)
-        val firestore = FirebaseFirestore.getInstance(databaseId)
         val offlineDao = AuraSoundDatabase.getInstance(app).offlineTrackDao()
         val crossfadePlayer = PlaybackEngineHolder.getOrCreatePlayer(app)
 
@@ -194,7 +212,7 @@ private fun AuthenticatedAuraSoundApp(
           currentUserId = currentUserId,
           userDisplayName = userDisplayName,
           player = crossfadePlayer,
-          firestoreRepo = FirestoreSyncRepository(firestore),
+          firestoreRepo = FirestoreSyncRepository(app),
           offlineRepo = OfflineTrackRepository(app, offlineDao),
           onlineRepo = OnlineMusicRepository(),
           aiRepo = AiAudioRepository(),
@@ -395,7 +413,9 @@ private fun AuthenticatedAuraSoundApp(
                 playlistsState = playlistsState,
                 onSyncNow = viewModel::syncNow,
                 onSignOut = {
-                  signOut(credentialManager = credentialManager, scope = scope)
+                  if (firebaseConfigured) {
+                    signOut(credentialManager = credentialManager, scope = scope)
+                  }
                 },
                 onToggleAdBlocker = viewModel::toggleAdBlocker,
                 onAddAdBlockKeyword = viewModel::addAdBlockKeyword,

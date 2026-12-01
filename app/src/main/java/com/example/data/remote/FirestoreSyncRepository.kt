@@ -28,17 +28,28 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 
 class FirestoreSyncRepository(
-  private val db: FirebaseFirestore,
-  private val auth: FirebaseAuth = Firebase.auth,
+  private val db: FirebaseFirestore?,
+  private val auth: FirebaseAuth? = if (db != null) Firebase.auth else null,
 ) {
   constructor(context: Context) : this(
-    FirebaseFirestore.getInstance(
-      context.applicationContext.getString(R.string.firestore_database_id)
-    )
+    try {
+      val appCtx = context.applicationContext
+      if (com.google.firebase.FirebaseApp.getApps(appCtx).isNotEmpty()) {
+        FirebaseFirestore.getInstance(appCtx.getString(R.string.firestore_database_id))
+      } else {
+        null
+      }
+    } catch (_: Exception) {
+      null
+    }
   )
 
+  private fun requireDb(): FirebaseFirestore {
+    return db ?: throw IllegalStateException("Cloud sync unavailable: add google-services.json.")
+  }
+
   private fun requireUserId(): String {
-    return auth.currentUser?.uid
+    return auth?.currentUser?.uid
       ?: throw IllegalStateException("User must be signed in with Google before accessing Firestore.")
   }
 
@@ -48,10 +59,14 @@ class FirestoreSyncRepository(
   }
 
   fun observeUserProfile(userId: String): Flow<SyncedUserAudioProfile?> = flow {
-    require(userId.isNotBlank())
+    val firestore = db
+    if (firestore == null || userId.isBlank()) {
+      emit(null)
+      return@flow
+    }
     val path = "users/$userId"
     emitAll(
-      db.collection("users").document(userId)
+      firestore.collection("users").document(userId)
         .snapshots()
         .map { snapshot ->
           if (snapshot.exists()) {
@@ -69,7 +84,7 @@ class FirestoreSyncRepository(
             .firstOrNull()
           if (firestoreError == null && error is CancellationException) throw error
           val toLog = firestoreError ?: (error as? Exception)
-          if (toLog != null && auth.currentUser?.uid == userId) {
+          if (toLog != null && auth?.currentUser?.uid == userId) {
             handleFirestoreError(toLog, OperationType.GET, path)
           }
           throw error
@@ -78,10 +93,14 @@ class FirestoreSyncRepository(
   }
 
   fun observeSyncedTracks(userId: String): Flow<List<SyncedTrack>> = flow {
-    require(userId.isNotBlank())
+    val firestore = db
+    if (firestore == null || userId.isBlank()) {
+      emit(emptyList())
+      return@flow
+    }
     val path = "users/$userId/tracks"
     emitAll(
-      db.collection("users").document(userId).collection("tracks")
+      firestore.collection("users").document(userId).collection("tracks")
         .snapshots()
         .map { snapshot ->
           snapshot.toObjects(
@@ -95,7 +114,7 @@ class FirestoreSyncRepository(
             .firstOrNull()
           if (firestoreError == null && error is CancellationException) throw error
           val toLog = firestoreError ?: (error as? Exception)
-          if (toLog != null && auth.currentUser?.uid == userId) {
+          if (toLog != null && auth?.currentUser?.uid == userId) {
             handleFirestoreError(toLog, OperationType.LIST, path)
           }
           throw error
@@ -104,10 +123,14 @@ class FirestoreSyncRepository(
   }
 
   fun observeDynamicPlaylists(userId: String): Flow<List<SyncedDynamicPlaylist>> = flow {
-    require(userId.isNotBlank())
+    val firestore = db
+    if (firestore == null || userId.isBlank()) {
+      emit(emptyList())
+      return@flow
+    }
     val path = "users/$userId/playlists"
     emitAll(
-      db.collection("users").document(userId).collection("playlists")
+      firestore.collection("users").document(userId).collection("playlists")
         .snapshots()
         .map { snapshot ->
           snapshot.toObjects(
@@ -121,7 +144,7 @@ class FirestoreSyncRepository(
             .firstOrNull()
           if (firestoreError == null && error is CancellationException) throw error
           val toLog = firestoreError ?: (error as? Exception)
-          if (toLog != null && auth.currentUser?.uid == userId) {
+          if (toLog != null && auth?.currentUser?.uid == userId) {
             handleFirestoreError(toLog, OperationType.LIST, path)
           }
           throw error
@@ -130,10 +153,14 @@ class FirestoreSyncRepository(
   }
 
   fun observeEqPresets(userId: String): Flow<List<SyncedEqPreset>> = flow {
-    require(userId.isNotBlank())
+    val firestore = db
+    if (firestore == null || userId.isBlank()) {
+      emit(emptyList())
+      return@flow
+    }
     val path = "users/$userId/eq_presets"
     emitAll(
-      db.collection("users").document(userId).collection("eq_presets")
+      firestore.collection("users").document(userId).collection("eq_presets")
         .snapshots()
         .map { snapshot ->
           snapshot.toObjects(
@@ -147,7 +174,7 @@ class FirestoreSyncRepository(
             .firstOrNull()
           if (firestoreError == null && error is CancellationException) throw error
           val toLog = firestoreError ?: (error as? Exception)
-          if (toLog != null && auth.currentUser?.uid == userId) {
+          if (toLog != null && auth?.currentUser?.uid == userId) {
             handleFirestoreError(toLog, OperationType.LIST, path)
           }
           throw error
@@ -165,7 +192,7 @@ class FirestoreSyncRepository(
     return try {
       val uid = requireUserId()
       check(uid == userId) { "Signed-in user mismatch" }
-      val docRef = db.collection("users").document(uid)
+      val docRef = requireDb().collection("users").document(uid)
       val snap = docRef.get().await()
       if (!snap.exists()) {
         val profile = SyncedUserAudioProfile(
@@ -203,7 +230,7 @@ class FirestoreSyncRepository(
     return try {
       val uid = requireUserId()
       check(uid == userId) { "Signed-in user mismatch" }
-      val docRef = db.collection("users").document(uid)
+      val docRef = requireDb().collection("users").document(uid)
       val updates = mutableMapOf<String, Any>(
         "eqPresetName" to dspState.eqPresetName.ifBlank { "Aura Hi-Fi" }.take(60),
         "bandGainsMb" to dspState.bandGainsMb.take(10).map { it.toLong() }.ifEmpty { listOf(0L, 0L, 0L, 0L, 0L) },
@@ -238,7 +265,7 @@ class FirestoreSyncRepository(
     return try {
       val uid = requireUserId()
       check(uid == userId)
-      val docRef = db.collection("users").document(uid).collection("tracks").document(docId)
+      val docRef = requireDb().collection("users").document(uid).collection("tracks").document(docId)
       val snap = docRef.get().await()
       if (!snap.exists()) {
         val synced = SyncedTrack(
@@ -288,7 +315,7 @@ class FirestoreSyncRepository(
     return try {
       val uid = requireUserId()
       check(uid == userId)
-      val docRef = db.collection("users").document(uid).collection("playlists").document(docId)
+      val docRef = requireDb().collection("users").document(uid).collection("playlists").document(docId)
       val snap = docRef.get().await()
       if (!snap.exists()) {
         val playlist = SyncedDynamicPlaylist(
@@ -331,7 +358,7 @@ class FirestoreSyncRepository(
     return try {
       val uid = requireUserId()
       check(uid == userId)
-      val docRef = db.collection("users").document(uid).collection("eq_presets").document(docId)
+      val docRef = requireDb().collection("users").document(uid).collection("eq_presets").document(docId)
       val snap = docRef.get().await()
       if (!snap.exists()) {
         val model = SyncedEqPreset(
@@ -374,7 +401,7 @@ class FirestoreSyncRepository(
     return try {
       val uid = requireUserId()
       check(uid == userId)
-      db.collection("users").document(uid).collection("playlists").document(docId).delete().await()
+      requireDb().collection("users").document(uid).collection("playlists").document(docId).delete().await()
       Result.success(Unit)
     } catch (e: CancellationException) {
       throw e
@@ -390,7 +417,7 @@ class FirestoreSyncRepository(
     return try {
       val uid = requireUserId()
       check(uid == userId)
-      db.collection("users").document(uid).collection("eq_presets").document(docId).delete().await()
+      requireDb().collection("users").document(uid).collection("eq_presets").document(docId).delete().await()
       Result.success(Unit)
     } catch (e: CancellationException) {
       throw e
